@@ -58,17 +58,23 @@ def working_frequencies(harmonics: ComplexArray, frequency: float) -> dict[str, 
       at which the (line) spectrum is within 3 dB of its maximum;
     * ``zero_crossing``: (number of zero crossings per period) / 2 x f0.
     """
-    amp = np.abs(harmonics)
-    if amp.max() == 0:
+    f_am = arithmetic_mean_frequency(harmonics, frequency)
+    if math.isnan(f_am):
         return {"arithmetic_mean": math.nan, "zero_crossing": math.nan}
-    within = np.nonzero(amp >= amp.max() / math.sqrt(2))[0] + 1
     w = waveform(harmonics.reshape(-1, 1), 16 * harmonics.shape[0])[:, 0]
     s = np.signbit(w)
     crossings = int(np.count_nonzero(s != np.roll(s, 1)))
-    return {
-        "arithmetic_mean": float((within[0] + within[-1]) / 2 * frequency),
-        "zero_crossing": float(crossings / 2 * frequency),
-    }
+    return {"arithmetic_mean": f_am, "zero_crossing": float(crossings / 2 * frequency)}
+
+
+def arithmetic_mean_frequency(harmonics: ComplexArray, frequency: float) -> float:
+    """(f1 + f2) / 2, with f1 and f2 the lowest and highest frequencies at which the (line)
+    spectrum is within 3 dB of its maximum (IEC 62127-1); NaN for a zero spectrum."""
+    amp = np.abs(harmonics)
+    if amp.max() == 0:
+        return math.nan
+    within = np.nonzero(amp >= amp.max() / math.sqrt(2))[0] + 1
+    return float((within[0] + within[-1]) / 2 * frequency)
 
 
 # -- intensity and power ------------------------------------------------------------------

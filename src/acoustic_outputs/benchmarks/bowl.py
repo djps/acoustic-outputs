@@ -134,7 +134,7 @@ class FocusedBowl:
     def f_number(self) -> float:
         return self.D / self.aperture
 
-    def medium(self) -> dict[str, float]:
+    def medium(self) -> dict[str, Any]:
         return {"frequency": self.frequency, "sound_speed": self.sound_speed, "density": self.density}
 
     # -- the analytic solution on the axis ------------------------------------------------------
@@ -302,7 +302,7 @@ def compare_longitudinal(
     """
     z = results.z - apex_z
     sel = np.unique(np.linspace(0, z.size - 1, min(max_planes, z.size)).round().astype(int))
-    x = results.grid.x - results.grid.x[results.axis_index[0]]
+    x = results.grid.x - results.grid.x[results.axis_ij[0]]
     radii, inverse = np.unique(np.round(np.abs(x), 12), return_inverse=True)
     ref = np.abs(bowl.rayleigh(radii, z[sel], points_per_wavelength=points_per_wavelength))  # (nr, nsel)
     ref_xz = ref[inverse].T  # (nsel, nx)
@@ -458,7 +458,7 @@ def run_bowl_benchmark(
     assert last is not None
     on_axis = bowl.rayleigh(0.0, last.z, points_per_wavelength=points_per_wavelength)[0]
     quad = error_norms(on_axis, bowl.axial_pressure(last.z))
-    report = {
+    report: dict[str, Any] = {
         "benchmark": "IEC TS 63587 C.1: linear field of a uniformly vibrating spherically focused transducer",
         "inputs": {
             **asdict(bowl),

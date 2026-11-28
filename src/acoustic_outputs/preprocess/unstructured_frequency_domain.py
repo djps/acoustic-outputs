@@ -262,14 +262,14 @@ def plane_points(x: Any, y: Any, z: Any, *, propagation: str = "z") -> tuple[Rea
     are then lines, ny = 1).
     """
     given = [None if v is None else np.atleast_1d(np.asarray(v, dtype=float)).ravel() for v in (x, y, z)]
-    if given[1] is None:  # 2D: the mesh's axes are x and the second vector
-        vecs = [given[0], given[2]]
-    else:
-        vecs = [v for v in given if v is not None]
+    picked = [given[0], given[2]] if given[1] is None else given  # 2D: the mesh's x and second vector
+    vecs: list[RealArray] = [v for v in picked if v is not None]
+    if given[1] is None and len(vecs) != 2:
+        raise ValueError("a planar 2D mesh needs the vectors of both of its axes (x and z)")
     d = len(vecs)
     p, transverse = _axes(d, propagation)
     order = [p, *transverse]
-    grids = np.meshgrid(*[vecs[i] for i in order], indexing="ij")
+    grids: list[RealArray] = list(np.meshgrid(*[vecs[i] for i in order], indexing="ij"))
     pts = np.zeros((grids[0].size, 3))
     for g, i in zip(grids, order, strict=True):
         pts[:, i] = g.ravel()

@@ -300,7 +300,7 @@ def _common(keys: _Keys, points: list[tuple[str, tuple[float, float, float]]] | 
     }
 
 
-def _medium(keys: _Keys) -> dict[str, float]:
+def _medium(keys: _Keys) -> dict[str, Any]:
     return {
         "frequency": float(keys.num("frequency", required=True)),  # type: ignore[arg-type]
         "sound_speed": float(keys.num("sound_speed", required=True)),  # type: ignore[arg-type]
@@ -525,9 +525,9 @@ def _axisymmetric(keys: _Keys, common: dict[str, Any]) -> Results:
     """Harmonics or time series, on an (r, z) grid, at mesh nodes or in an XDMF file."""
     common = {k: v for k, v in common.items() if k != "axis_xy"}  # the axis is r = 0
     ts = keys.get("time_sign")
-    revolve = {"dx": keys.num("dx"), "r_max": keys.num("r_max"), **common, **_medium(keys)}
-    angle = {"phase": str(keys.get("phase", "auto")), "time_sign": None if ts is None else int(ts)}
-    mesh = {
+    revolve: dict[str, Any] = {"dx": keys.num("dx"), "r_max": keys.num("r_max"), **common, **_medium(keys)}
+    angle: dict[str, Any] = {"phase": str(keys.get("phase", "auto")), "time_sign": None if ts is None else int(ts)}
+    mesh: dict[str, Any] = {
         "coordinates": str(keys.get("coordinates", "rz")),
         "spacing": keys.num("spacing"),
         "max_edge": keys.num("max_edge"),
@@ -548,7 +548,10 @@ def _axisymmetric(keys: _Keys, common: dict[str, Any]) -> Results:
         points = np.asarray(keys.raw("points", required=True), dtype=float)
         values = np.asarray(keys.raw("values", required=True))
         ct = keys.raw("cells")
-        cells = {"cells": None if ct is None else np.asarray(ct), "cell_type": str(keys.get("cell_type", "triangle"))}
+        cells: dict[str, Any] = {
+            "cells": None if ct is None else np.asarray(ct),
+            "cell_type": str(keys.get("cell_type", "triangle")),
+        }
         if not np.iscomplexobj(values):
             return axisymmetric_time_domain.from_axisymmetric_mesh_time_series(
                 points, values, float(keys.num("dt", required=True)),  # type: ignore[arg-type]
@@ -587,7 +590,7 @@ def _unstructured(keys: _Keys, common: dict[str, Any]) -> Results:
         **common,
     }
     ts = keys.get("time_sign")
-    angle = {"phase": str(keys.get("phase", "auto")), "time_sign": None if ts is None else int(ts)}
+    angle: dict[str, Any] = {"phase": str(keys.get("phase", "auto")), "time_sign": None if ts is None else int(ts)}
     xdmf = keys.raw("xdmf")
     if xdmf is not None:
         names = _field_names(keys)
@@ -601,7 +604,7 @@ def _unstructured(keys: _Keys, common: dict[str, Any]) -> Results:
     points = np.asarray(keys.raw("points", required=True), dtype=float)
     values = np.asarray(keys.raw("values", required=True))
     ct, cell_type = keys.raw("cells"), keys.get("cell_type")
-    cells = {
+    cells: dict[str, Any] = {
         "cells": None if ct is None else np.asarray(ct),
         "cell_type": None if cell_type is None else str(cell_type),
     }
@@ -711,5 +714,6 @@ def save_dataset(path: str | Path, kind: str, **arrays: Any) -> Path:
     if kind not in KINDS:
         raise ValueError(f"unknown kind {kind!r}: use one of {KINDS}")
     p = Path(path)
-    np.savez_compressed(p, kind=np.array(kind), **{k: np.asarray(v) for k, v in arrays.items() if v is not None})
+    data: dict[str, Any] = {k: np.asarray(v) for k, v in arrays.items() if v is not None}
+    np.savez_compressed(p, kind=np.array(kind), **data)
     return p if p.suffix == ".npz" else p.with_suffix(p.suffix + ".npz")

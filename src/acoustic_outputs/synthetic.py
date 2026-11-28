@@ -488,8 +488,7 @@ def optimus_dataset(
     t2 = beam.y if (mode == "volume" and beam.y is not None) else np.zeros(1)
     if mode not in ("volume", "plane"):
         raise ValueError(f"unknown mode {mode!r}: use 'volume' or 'plane'")
-    zb, a1, a2 = np.meshgrid(beam.z, beam.x, t2, indexing="ij")
-    zb, a1, a2 = zb.ravel(), a1.ravel(), a2.ravel()
+    zb, a1, a2 = (m.ravel() for m in np.meshgrid(beam.z, beam.x, t2, indexing="ij"))
     pts = np.zeros((3, zb.size))
     pts[axis] = location[axis] + sign * zb
     pts[transverse[0]] = location[transverse[0]] + a1

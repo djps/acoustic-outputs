@@ -32,7 +32,6 @@ Routes in:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -96,7 +95,7 @@ def from_unstructured_time_series(
 
 def from_unstructured_xdmf_time_series(
     path: str | Path | MeshData,
-    field: str | Sequence[str] | None = None,
+    field: str | None = None,
     *,
     frequency: float,
     sound_speed: float,

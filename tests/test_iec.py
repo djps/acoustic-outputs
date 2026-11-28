@@ -1,5 +1,6 @@
 """The IEC field parameters (acoustic_outputs.iec) against analytic cases, and on a focused beam."""
 
+import copy
 import math
 
 import numpy as np
@@ -194,9 +195,22 @@ def test_files(run: ao.Results, tmp_path) -> None:
     # the derated columns use the acoustic working frequency, as the derated metrics do
     d = iec.derating(run.working_frequency, run.z - run.grid.z0, run.derating)
     np.testing.assert_allclose(ax[:, 6], -run.axis_p_minus * d)
-    assert run.working_frequency == run.metrics()["iec"]["acoustic_working_frequency"]["arithmetic_mean"]
+    awf = run.metrics()["iec"]["acoustic_working_frequency"]
+    assert run.working_frequency == awf["arithmetic_mean"] == awf["used"]
+    assert not awf["fallback_to_base_frequency"] and "fallback" not in (tmp_path / "axial.txt").read_text()
     pl = np.loadtxt(tmp_path / "planes.txt")
     np.testing.assert_allclose(pl[:, 1], run.power)
+
+
+def test_working_frequency_fallback_is_flagged(run: ao.Results) -> None:
+    # no spectrum at the focus: f_awf is undefined, and the base frequency is used and flagged
+    silent = copy.copy(run)
+    silent.axis = run.axis.copy()
+    silent.axis[run.focal_index] = 0
+    assert silent.working_frequency == run.frequency and silent.working_frequency_fallback
+    awf = silent.iec_metrics()["acoustic_working_frequency"]
+    assert math.isnan(awf["arithmetic_mean"]) and awf["used"] == run.frequency
+    assert awf["fallback_to_base_frequency"]
 
 
 def test_ripples_on_the_main_lobe_are_not_side_lobes() -> None:

@@ -264,13 +264,17 @@ def from_optimus(
              "-" if sign < 0 else "+", names[axis], *grid.shape, *t_names)  # fmt: skip
     if z.size < 2:
         raise ValueError("the points hold one plane across the beam: evaluate several planes along it")
-    medium = {"frequency": float(frequency), "sound_speed": float(sound_speed), "density": float(density)}
+    medium: dict[str, Any] = {
+        "frequency": float(frequency),
+        "sound_speed": float(sound_speed),
+        "density": float(density),
+    }
     # Results measure the focal shift from the first plane; the focusing depth is from the source
     depth = float(focusing_depth) - float(z[0]) if focusing_depth else 0.0
     if focusing_depth and depth <= 0:
         log.warning("OptimUS field: the first plane is beyond the geometric focus: no focal shift")
         depth = 0.0
-    common = {"settings": settings, "alpha": alpha, "focusing_depth": depth}
+    common: dict[str, Any] = {"settings": settings, "alpha": alpha, "focusing_depth": depth}
     flat = [i for i, n in enumerate(grid.shape[:2]) if n == 1]
     if not flat:
         if geometry in ("axisymmetric", "planar"):
@@ -293,7 +297,7 @@ def from_optimus(
 
 def _revolve(
     plane: ComplexArray, across: RealArray, z: RealArray, phase: str, time_sign: int,
-    dx: float | None, r_max: float | None, medium: dict[str, float], common: dict[str, Any],
+    dx: float | None, r_max: float | None, medium: dict[str, Any], common: dict[str, Any],
 ) -> Results:  # fmt: skip
     """The half of a plane through the axis, revolved; the other half checks the symmetry."""
     tol = 1e-9 * (np.ptp(across) + 1e-3)

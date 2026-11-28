@@ -289,20 +289,35 @@ class Results:
     def working_frequency(self) -> float:
         """Arithmetic-mean acoustic working frequency f_awf at the focus [Hz] (IEC 62127-1), or the
         base frequency where it is undefined. The derating and the exposure indices use it."""
-        f = iec.working_frequencies(self.axis[self.focal_index], self.frequency)["arithmetic_mean"]
+        f = iec.arithmetic_mean_frequency(self.axis[self.focal_index], self.frequency)
         return f if math.isfinite(f) else self.frequency
+
+    @property
+    def working_frequency_fallback(self) -> bool:
+        """Whether :attr:`working_frequency` fell back to the base frequency, because the spectrum
+        at the focus is zero and f_awf is undefined."""
+        return math.isnan(iec.arithmetic_mean_frequency(self.axis[self.focal_index], self.frequency))
+
+    @property
+    def axial_derating(self) -> RealArray:
+        """Pressure derating factor on the axis at the acoustic working frequency, (nrec,)
+        (``derating`` dB / (cm MHz) over z - z0); intensities derate by its square."""
+        return iec.derating(self.working_frequency, self.z - self.grid.z0, self.derating)
 
     def focal_lines(self) -> tuple[RealArray, RealArray, RealArray]:
         """The focal quantity along the beam axis, and along the x and y lines through the axis in the
         focal plane: (nrec,), (nx,), (ny,)."""
-        q = self.focal_quantity
-        lines = {
-            "p_positive": (self.xz_p_plus, self.yz_p_plus),
-            "p_negative": (np.abs(self.xz_p_minus), np.abs(self.yz_p_minus)),
-            "first_harmonic": (self.xz_amplitude, self.yz_amplitude),
-        }[q]
+        return (self.axial(self.focal_quantity), *self._focal_cross_lines())
+
+    def _focal_cross_lines(self) -> tuple[RealArray, RealArray]:
+        """The focal quantity along the x and y lines through the axis in the focal plane."""
         i = self.focal_index
-        return self.axial(q), np.asarray(lines[0][i]), np.asarray(lines[1][i])
+        planes = {
+            "p_positive": lambda: (self.xz_p_plus[i], self.yz_p_plus[i]),
+            "p_negative": lambda: (np.abs(self.xz_p_minus[i]), np.abs(self.yz_p_minus[i])),
+            "first_harmonic": lambda: (self.xz_amplitude[i], self.yz_amplitude[i]),
+        }[self.focal_quantity]()
+        return np.asarray(planes[0]), np.asarray(planes[1])
 
     def level_extents(self, level_db: float) -> dict[str, Any]:
         """Where the focal quantity crosses ``level_db`` (relative to its focal value) along the beam axis
@@ -466,8 +481,8 @@ class Results:
         g = self.grid
         i = self.focal_index
         ix, iy = self.axis_ij
-        axial, line_x, line_y = self.focal_lines()
-        prof = axial if prof is None else prof
+        line_x, line_y = self._focal_cross_lines()
+        prof = self.axial(self.focal_quantity) if prof is None else prof
         cell = g.dx * g.dy
         f0 = self.frequency
         focus_h = self.axis[i]
@@ -477,7 +492,11 @@ class Results:
         i_spta = float(self.plane_intensity.max())
         out: dict[str, Any] = {
             "field": "continuous wave: pulse quantities are per period, and I_pa = I_ta",
-            "acoustic_working_frequency": freqs,
+            "acoustic_working_frequency": {
+                **freqs,
+                "used": f_awf,
+                "fallback_to_base_frequency": self.working_frequency_fallback,
+            },
             "p_c": float(self.axis_p_plus[i]),
             "p_r": float(-self.axis_p_minus[i]),
             "I_ta_focus": float(self.axial_intensity[i]),
@@ -550,9 +569,11 @@ class Results:
         else:
             a_aprt = math.nan
         zrel = self.z - g.z0
-        ti = iec.thermal_indices(zrel, float(self.power[0]), self.axial_intensity, f_awf, a_aprt, self.derating)
+        ti = iec.thermal_indices(
+            zrel, float(self.power[0]), self.axial_intensity, f_awf, a_aprt, coefficient=self.derating
+        )
         mi = iec.mechanical_index(zrel, p_r_axis, self.axial_pii, f_awf, z_bp=ti["z_bp"], coefficient=self.derating)
-        d = iec.derating(f_awf, zrel, self.derating)
+        d = self.axial_derating
         out["derated"] = {
             "coefficient_dB_per_cm_MHz": self.derating,
             **mi,
@@ -614,7 +635,10 @@ class Results:
         amp_cols = "  ".join(f"|P{n + 1}| [Pa]" for n in range(h))
         written = [d / "axial.txt", d / "metrics.json", d / "results.npz"]
         f_awf = self.working_frequency
-        der = iec.derating(f_awf, self.z - self.grid.z0, self.derating)
+        der = self.axial_derating
+        fallback = (
+            " (fallback to the base frequency: f_awf is undefined at the focus)" * self.working_frequency_fallback
+        )
         cols = [
             self.z,
             self.axis_p_plus,
@@ -631,7 +655,8 @@ class Results:
             np.column_stack(cols),
             fmt="%.8e",
             header=f"beam axis (x, y) = {self.axis_xy}; focus at z = {self.z[self.focal_index]:.6e} m; "
-            f"derating {self.derating} dB/(cm MHz) at the acoustic working frequency {f_awf:.6e} Hz\n"
+            f"derating {self.derating} dB/(cm MHz) at the acoustic working frequency {f_awf:.6e} Hz"
+            f"{fallback}\n"
             f"z [m]  p+ [Pa]  p- [Pa]  I [W/m^2]  q [W/m^3]  pii [J/m^2]  p_r,a [Pa]  I_ta,a [W/m^2]  {amp_cols}",
         )
         cx = self.centroid_x if self.centroid_x is not None else np.full(self.z.size, np.nan)
@@ -647,14 +672,14 @@ class Results:
         written.append(path)
         with written[1].open("w", encoding="utf-8") as f:
             json.dump(self.metrics(harmonics), f, indent=2, allow_nan=True)
-        arrays = {k: v for k, v in vars(self).items() if isinstance(v, np.ndarray)}
+        arrays: dict[str, Any] = {k: v for k, v in vars(self).items() if isinstance(v, np.ndarray)}
         np.savez_compressed(written[2], x=self.grid.x, y=self.grid.y, **arrays)
         meta: dict[str, Any] = {"grid": dataclasses.asdict(self.grid)}
-        for f in dataclasses.fields(self):
-            v = getattr(self, f.name)
-            if f.name in ("grid", "points") or isinstance(v, np.ndarray) or v is None:
+        for fld in dataclasses.fields(self):
+            v = getattr(self, fld.name)
+            if fld.name in ("grid", "points") or isinstance(v, np.ndarray) or v is None:
                 continue
-            meta[f.name] = list(v) if isinstance(v, tuple) else v
+            meta[fld.name] = list(v) if isinstance(v, tuple) else v
         path = d / "results_meta.json"
         path.write_text(json.dumps(meta, indent=2, allow_nan=True) + "\n", encoding="utf-8")
         written.append(path)
