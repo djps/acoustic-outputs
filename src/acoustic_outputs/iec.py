@@ -5,7 +5,8 @@ arrays in SI units. :meth:`acoustic_outputs.results.Results.metrics` uses them f
 of ``metrics.json``; ``docs/iec_outputs.md`` lists which standard asks for what.
 
 The definitions are paraphrased from the standards (IEC 62127-1, 61828, TS 62556, 62359 and
-61689); constants and formulae that come from a standard are marked, and should be checked
+61689); constants are read from ``iec_constants.json`` (with their units, sources and notes),
+and constants and formulae that come from a standard are marked, and should be checked
 against the edition in force before results are declared.
 
 The field is periodic (continuous wave): pulse quantities are per period, and the
@@ -14,7 +15,9 @@ pulse-average intensity equals the temporal-average intensity.
 
 from __future__ import annotations
 
+import json
 import math
+from importlib import resources
 from typing import Any
 
 import numpy as np
@@ -24,17 +27,28 @@ from acoustic_outputs._types import ComplexArray, RealArray
 from acoustic_outputs.grid import Grid
 from acoustic_outputs.waveform import waveform
 
+#: The constants, with their units, the standard they come from and notes, as read from
+#: ``iec_constants.json`` (name -> {"value", "unit", "standard", "note"}).
+CONSTANTS: dict[str, dict[str, Any]] = json.loads(
+    resources.files("acoustic_outputs").joinpath("iec_constants.json").read_text(encoding="utf-8")
+)
+
+
+def _value(name: str) -> float:
+    return float(CONSTANTS[name]["value"])
+
+
 #: IEC 62359 derating coefficient [dB / (cm MHz)]
-DERATING_DB_PER_CM_MHZ = 0.3
+DERATING_DB_PER_CM_MHZ = _value("DERATING_DB_PER_CM_MHZ")
 #: IEC 62359 constants of the thermal indices
-C_TIS = 210.0  # mW MHz
-C_TIB1 = 50.0  # mW / cm
-C_TIB2 = 4.4  # mW
-C_TIC = 40.0  # mW / cm
+C_TIS = _value("C_TIS")  # mW MHz
+C_TIB1 = _value("C_TIB1")  # mW / cm
+C_TIB2 = _value("C_TIB2")  # mW
+C_TIC = _value("C_TIC")  # mW / cm
 #: IEC 61689: effective radiating area = F_AC x beam cross-sectional area at 0.3 cm
-F_AC = 1.333
+F_AC = _value("F_AC")
 #: IEC 61689: the beam cross-sectional area holds this fraction of the mean-square pressure
-BCS_FRACTION = 0.75
+BCS_FRACTION = _value("BCS_FRACTION")
 
 
 # -- derating -----------------------------------------------------------------------------
@@ -258,14 +272,12 @@ def shock_parameters(harmonics: ComplexArray, frequency: float) -> dict[str, flo
     return {"steepness": steep, "shock_amplitude": rise, "shocked": bool(steep > 3 and rise > a1)}
 
 
-#: the local spectral exponent s (|P_n| ~ n^-s) of the Fubini solution where its shock forms
-#: (sigma = 1, |P_n| = 2 J_n(n) / n ~ n^-4/3); before that it decays faster, and a developed
-#: shock (a jump) has s = 1
-SHOCK_EXPONENT = 4.0 / 3.0
-#: the least n |P_n| / |P_1| at the start of the band for a shock to be called: it keeps the
-#: numerical floor of the high harmonics (flat, so s < 1) from passing for a shock. A shock has
-#: n |P_n| ~ jump / pi, of the order of |P_1| (0.64 |P_1| for Fubini at sigma = 1)
-SHOCK_BAND_LEVEL = 0.1
+#: 4/3, the local spectral exponent of the Fubini solution where its shock forms (see the note
+#: in ``iec_constants.json``)
+SHOCK_EXPONENT = _value("SHOCK_EXPONENT")
+#: the least n |P_n| / |P_1| at the start of the band for a shock to be called (see the note in
+#: ``iec_constants.json``)
+SHOCK_BAND_LEVEL = _value("SHOCK_BAND_LEVEL")
 
 
 def shock_band(k: int) -> tuple[int, int]:

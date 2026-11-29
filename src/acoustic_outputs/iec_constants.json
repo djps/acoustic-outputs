@@ -1,0 +1,56 @@
+{
+  "DERATING_DB_PER_CM_MHZ": {
+    "value": 0.3,
+    "unit": "dB / (cm MHz)",
+    "standard": "IEC 62359",
+    "note": "Derating coefficient: pressure is derated by 10^(-a f z / 20), f in MHz, z in cm."
+  },
+  "C_TIS": {
+    "value": 210.0,
+    "unit": "mW MHz",
+    "standard": "IEC 62359",
+    "note": "Constant of the soft-tissue thermal index TIS."
+  },
+  "C_TIB1": {
+    "value": 50.0,
+    "unit": "mW / cm",
+    "standard": "IEC 62359",
+    "note": "Constant of the bone thermal index TIB (the sqrt(P_alpha I_ta,alpha) term)."
+  },
+  "C_TIB2": {
+    "value": 4.4,
+    "unit": "mW",
+    "standard": "IEC 62359",
+    "note": "Constant of the bone thermal index TIB (the P_alpha term)."
+  },
+  "C_TIC": {
+    "value": 40.0,
+    "unit": "mW / cm",
+    "standard": "IEC 62359",
+    "note": "Constant of the cranial-bone thermal index TIC."
+  },
+  "F_AC": {
+    "value": 1.333,
+    "unit": "1",
+    "standard": "IEC 61689",
+    "note": "Effective radiating area = F_AC x beam cross-sectional area at 0.3 cm from the face of the transducer."
+  },
+  "BCS_FRACTION": {
+    "value": 0.75,
+    "unit": "1",
+    "standard": "IEC 61689",
+    "note": "The beam cross-sectional area holds this fraction of the mean-square pressure (total of the plane)."
+  },
+  "SHOCK_EXPONENT": {
+    "value": 1.3333333333333333,
+    "unit": "1",
+    "standard": null,
+    "note": "4/3: the local spectral exponent s (|P_n| ~ n^-s) of the Fubini solution where its shock forms (sigma = 1, |P_n| = 2 J_n(n) / n ~ n^-4/3); before that it decays faster, and a developed shock (a jump) has s = 1."
+  },
+  "SHOCK_BAND_LEVEL": {
+    "value": 0.1,
+    "unit": "1",
+    "standard": null,
+    "note": "The least n |P_n| / |P_1| at the start of the band for a shock to be called: it keeps the numerical floor of the high harmonics (flat, so s < 1) from passing for a shock. A shock has n |P_n| ~ jump / pi, of the order of |P_1| (0.64 |P_1| for Fubini at sigma = 1)."
+  }
+}
